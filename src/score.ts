@@ -659,10 +659,21 @@ const GLISS_GAP = 1;
  * an E2 pushed up six and a half semitones over four bars and then struck again
  * as E2 — a reader heard a bend where a line marked "gliss." had been drawn.
  * Across the whole ROM this reads that one note differently and no other.
+ *
+ * And a note the part plays again and again reads as its twins do. A twin is the same pitch
+ * moving the same way by about as much (`TWIN_SPREAD`). Menace Beach's World Theme 1, pulse 2,
+ * is a run of D3s, each one dropping 16.7 semitones. Every one of them was a bend and its release,
+ * because the next D3 came straight after. The last of the run is followed by an A4, and it alone
+ * came out as a line to a bracketed D1. Its sound is the same as all the others'; only its
+ * neighbour changed.
  */
 export function effectsOf(notes: readonly ScoreNote[]): Map<number, PitchEffect> {
   const ordered = [...notes].sort((a, b) => a.start - b.start);
   const effects = new Map<number, PitchEffect>();
+  /** Wide sweeps read as a bend because the next note came back: the twins the rest follow. */
+  const released: { midi: number; semitones: number }[] = [];
+  /** Wide sweeps that went nowhere written — a line, unless a twin was released. */
+  const lone: { note: ScoreNote; effect: PitchEffect & { kind: 'slide' } }[] = [];
   ordered.forEach((note, index) => {
     const effect = note.bend ? pitchEffect(note.bend, note.ticks) : null;
     if (!effect) return;
@@ -671,17 +682,44 @@ export function effectsOf(notes: readonly ScoreNote[]): Map<number, PitchEffect>
       const follows = next !== undefined && next.start - (note.start + note.ticks) <= GLISS_GAP;
       const arrives = follows && Math.abs(next.midi - (note.midi + effect.semitones)) <= 0.5;
       const returns = follows && next.midi === note.midi;
-      if (!arrives && (returns || Math.abs(effect.semitones) <= BEND_MAX)) {
+      const narrow = Math.abs(effect.semitones) <= BEND_MAX;
+      if (!arrives && (returns || narrow)) {
+        if (!narrow) released.push({ midi: note.midi, semitones: effect.semitones });
         effects.set(note.start, { ...effect, kind: 'bend' });
         return;
       }
+      if (!arrives) lone.push({ note, effect });
       effects.set(note.start, { ...effect, arrives });
       return;
     }
     effects.set(note.start, effect);
   });
+  const twinOf =
+    (note: ScoreNote, semitones: number) => (other: { midi: number; semitones: number }) =>
+      other.midi === note.midi &&
+      Math.sign(other.semitones) === Math.sign(semitones) &&
+      Math.abs(other.semitones - semitones) <= TWIN_SPREAD;
+  /*
+   * Only where the part mostly releases it: the odd line out of a run of bends. A line the part
+   * mostly draws stays a line even if one of its twins happened to be followed by its own pitch —
+   * Ys II's triangle, octave scoops by the hundred, a few of them struck again straight after.
+   */
+  const flips = lone.filter(({ note, effect }) => {
+    const twin = twinOf(note, effect.semitones);
+    const bent = released.filter(twin).length;
+    const lines = lone.filter((other) => twin({ ...other.note, semitones: other.effect.semitones })).length;
+    return bent > lines;
+  });
+  for (const { note, effect } of flips) effects.set(note.start, { ...effect, kind: 'bend' });
   return effects;
 }
+
+/**
+ * How far apart two sweeps of the same note may end and still be the same gesture, in semitones.
+ * Menace Beach's D3s drop 15.6 to 16.7: the driver's sweep stops on whichever frame the note is
+ * cut on.
+ */
+const TWIN_SPREAD = 1.5;
 
 /**
  * A bend's size, in semitones, to one decimal — the arrow says which way.

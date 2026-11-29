@@ -233,6 +233,38 @@ describe('effectsOf', () => {
     expect(carried.every((item) => item.carry?.effect.kind === 'vibrato')).toBe(true);
   });
 
+  it('reads the last of a run of falls as its twins, whatever note comes after it', () => {
+    // Menace Beach, World Theme 1, pulse 2: D3s each dropping ~16.7, the run then left for an A4.
+    const effects = effectsOf([
+      { start: 296, ticks: 4, midi: 50, bend: up(-16.7) },
+      { start: 300, ticks: 12, midi: 50, bend: up(-15.6) },
+      { start: 312, ticks: 4, midi: 50, bend: up(-16.7) },
+      { start: 316, ticks: 4, midi: 50, bend: up(-16.7) },
+      { start: 320, ticks: 2, midi: 69 },
+    ]);
+    expect([296, 300, 312, 316].map((start) => effects.get(start)?.kind)).toEqual([
+      'bend',
+      'bend',
+      'bend',
+      'bend',
+    ]);
+  });
+
+  it('keeps a wide sweep a line when no twin of it was released', () => {
+    // A different note, or a sweep the other way, is not the same gesture.
+    const effects = effectsOf([
+      { start: 0, ticks: 4, midi: 50, bend: up(-16.7) },
+      { start: 4, ticks: 4, midi: 50 },
+      { start: 8, ticks: 4, midi: 52, bend: up(-16.7) },
+      { start: 12, ticks: 4, midi: 69 },
+      { start: 16, ticks: 4, midi: 50, bend: up(16.7) },
+      { start: 20, ticks: 4, midi: 69 },
+    ]);
+    expect(effects.get(0)?.kind).toBe('bend');
+    expect(effects.get(8)?.kind).toBe('slide');
+    expect(effects.get(16)?.kind).toBe('slide');
+  });
+
   it('keeps a sweep too wide to bend as a line', () => {
     const effects = effectsOf([{ start: 2, ticks: 126, midi: 91, bend: up(-20.7) }]);
     expect(effects.get(2)?.kind).toBe('slide');
