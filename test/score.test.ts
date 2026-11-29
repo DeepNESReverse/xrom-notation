@@ -233,8 +233,8 @@ describe('effectsOf', () => {
     expect(carried.every((item) => item.carry?.effect.kind === 'vibrato')).toBe(true);
   });
 
-  it('reads the last of a run of falls as its twins, whatever note comes after it', () => {
-    // Menace Beach, World Theme 1, pulse 2: D3s each dropping ~16.7, the run then left for an A4.
+  it('writes a short fall struck again as a line to where it fell, not a bend', () => {
+    // Menace Beach, World Theme 1, pulse 2: D3s each dropping ~16.7 in a sixteenth, D3 again after.
     const effects = effectsOf([
       { start: 296, ticks: 4, midi: 50, bend: up(-16.7) },
       { start: 300, ticks: 12, midi: 50, bend: up(-15.6) },
@@ -242,27 +242,17 @@ describe('effectsOf', () => {
       { start: 316, ticks: 4, midi: 50, bend: up(-16.7) },
       { start: 320, ticks: 2, midi: 69 },
     ]);
-    expect([296, 300, 312, 316].map((start) => effects.get(start)?.kind)).toEqual([
-      'bend',
-      'bend',
-      'bend',
-      'bend',
-    ]);
+    for (const start of [296, 300, 312, 316]) {
+      expect(effects.get(start)).toMatchObject({ kind: 'slide', arrives: false });
+    }
   });
 
-  it('keeps a wide sweep a line when no twin of it was released', () => {
-    // A different note, or a sweep the other way, is not the same gesture.
+  it('keeps a held sweep past an octave a line, even when the note comes back', () => {
     const effects = effectsOf([
-      { start: 0, ticks: 4, midi: 50, bend: up(-16.7) },
-      { start: 4, ticks: 4, midi: 50 },
-      { start: 8, ticks: 4, midi: 52, bend: up(-16.7) },
-      { start: 12, ticks: 4, midi: 69 },
-      { start: 16, ticks: 4, midi: 50, bend: up(16.7) },
-      { start: 20, ticks: 4, midi: 69 },
+      { start: 0, ticks: 64, midi: 50, bend: up(24) },
+      { start: 64, ticks: 4, midi: 50 },
     ]);
-    expect(effects.get(0)?.kind).toBe('bend');
-    expect(effects.get(8)?.kind).toBe('slide');
-    expect(effects.get(16)?.kind).toBe('slide');
+    expect(effects.get(0)?.kind).toBe('slide');
   });
 
   it('keeps a sweep too wide to bend as a line', () => {
