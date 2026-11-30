@@ -159,13 +159,19 @@ describe('effectsOf', () => {
       [1, semitones],
     ] as const;
 
-  it('reads a slide that goes nowhere written as a bend on its own note', () => {
-    // Ragnarok's canyon, pulse 1, bar 5: D#4 pulled up 1.3, then an A3.
+  it('writes a slide that goes nowhere written as a line to where it went, however small', () => {
+    // Ragnarok's canyon, pulse 1, bar 5: D#4 pulled up 1.3, then an A3. An arrow up to 0.1.23.
     const effects = effectsOf([
       { start: 296, ticks: 24, midi: 63, bend: up(1.3) },
       { start: 320, ticks: 4, midi: 57 },
     ]);
-    expect(effects.get(296)?.kind).toBe('bend');
+    expect(effects.get(296)).toMatchObject({ kind: 'slide', arrives: false, semitones: 1.3 });
+    // Mega Man 2's Stage Select, pulse 1: a C4 sixteenth falling 2.4 and struck again.
+    const fall = effectsOf([
+      { start: 40, ticks: 4, midi: 60, bend: up(-2.4) },
+      { start: 44, ticks: 4, midi: 60 },
+    ]);
+    expect(fall.get(40)).toMatchObject({ kind: 'slide', arrives: false, semitones: -2.4 });
   });
 
   it('reads a slide that arrives on the next note as a glissando', () => {
@@ -725,7 +731,7 @@ describe('buildScore', () => {
     const marked = score.staves[0].bars.flat().filter((item) => item.effect);
     expect(marked).toHaveLength(1);
     expect(marked[0].start).toBe(48);
-    expect(marked[0].effect).toMatchObject({ kind: 'bend', semitones: 2, ticks: 32 });
+    expect(marked[0].effect).toMatchObject({ kind: 'slide', semitones: 2, ticks: 32 });
   });
 
   it('writes a low part on one bass staff', () => {

@@ -637,7 +637,12 @@ export function pitchEffect(
   return { kind: 'slide', semitones: Math.round(end * 10) / 10, from, ticks };
 }
 
-/** The most a note's pitch may move on its own and still be a bend: a tone and a half. */
+/**
+ * @deprecated Unused since 0.1.24: a slide that goes nowhere written is a line to where it went,
+ * whatever its size. Kept so callers that import it still build. It was a guitarist's tone and a
+ * half — the chip has no such limit, and the arrow hid the one thing a reader wants: the note the
+ * pitch ended on.
+ */
 export const BEND_MAX = 3;
 /** Ticks between a slide's end and the next note that still count as the slide arriving in it. */
 const GLISS_GAP = 1;
@@ -648,11 +653,11 @@ const GLISS_GAP = 1;
  * A curve does not say whether the pitch is sliding somewhere or bending on the
  * spot; the music around it does. A slide that ends on the pitch the very next
  * note is written at arrives in that note — a glissando, as in the title music's
- * G4 up to A4. One that goes nowhere written is the note itself bending:
- * ragnarok's canyon, pulse 1, bar 5, a D#4 pulled up 1.3 semitones and then left
- * for an A3 — a guitarist's bend, which a reader said at once, where "gliss." had
- * been printed. Past `BEND_MAX` nothing bends that far, and the sweeps of fifteen
- * to twenty-eight semitones that open a few tracks stay lines.
+ * G4 up to A4. One that goes nowhere written is a line to a small bracketed note
+ * where it went, whatever its size (0.24): up to 0.1.23 a slide of up to three
+ * semitones (`BEND_MAX`, a guitarist's tone and a half) was an arrow with its size
+ * instead, and the reader could not see where the pitch ended — Mega Man 2's Stage
+ * Select, pulse 1, C4s falling 2.4 and an A3 falling 2.7 (2026-11-30).
  *
  * Except when the note after it comes straight back to the pitch the curve left
  * and the note was HELD: that is a bend and its release. Clinger Winger, pulse 1,
@@ -680,7 +685,7 @@ export function effectsOf(notes: readonly ScoreNote[]): Map<number, PitchEffect>
         next.midi === note.midi &&
         note.ticks >= RELEASE_MIN_TICKS &&
         Math.abs(effect.semitones) <= RELEASE_MAX;
-      if (!arrives && (returns || Math.abs(effect.semitones) <= BEND_MAX)) {
+      if (!arrives && returns) {
         effects.set(note.start, { ...effect, kind: 'bend' });
         return;
       }
